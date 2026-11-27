@@ -26,7 +26,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.ExperimentalTime
 
 /**
  * Does a single quick discovery fetch, writes the active prints into the widget's Glance state and
@@ -44,8 +43,6 @@ class WidgetUpdateWorker(
 ) : CoroutineWorker(context, params) {
 
     private val logger = Logger.withTag("WIDGET")
-
-    @OptIn(ExperimentalTime::class)
     override suspend fun doWork(): Result {
         val capturedAt = Clock.System.now().toEpochMilliseconds()
 

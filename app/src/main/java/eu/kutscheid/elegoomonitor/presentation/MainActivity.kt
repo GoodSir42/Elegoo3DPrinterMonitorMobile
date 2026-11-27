@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,20 +17,24 @@ import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -46,9 +49,9 @@ import eu.kutscheid.elegoomonitor.ui.theme.ElegooMonitorTheme
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 class MainActivity : ComponentActivity() {
-    @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+    // LoadingIndicator is still behind the expressive opt-in.
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -109,6 +112,7 @@ class MainActivity : ComponentActivity() {
                                                 )
                                                 Button(
                                                     onClick = localNetworkPermission::request,
+                                                    shapes = ButtonDefaults.shapes(),
                                                     modifier = Modifier
                                                         .padding(top = 24.dp)
                                                         .align(Alignment.CenterHorizontally)
@@ -121,14 +125,22 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 is Destination.PrinterList -> NavEntry(key) {
+                                    val scrollBehavior =
+                                        TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
                                     Scaffold(
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .nestedScroll(scrollBehavior.nestedScrollConnection),
                                         contentWindowInsets = WindowInsets(),
                                         topBar = {
-                                            TopAppBar(
+                                            MediumFlexibleTopAppBar(
+                                                scrollBehavior = scrollBehavior,
                                                 title = { Text(stringResource(R.string.app_name)) },
                                                 actions = {
-                                                    IconButton(onClick = { backStack.add(Destination.LicenseOverview) }) {
+                                                    IconButton(
+                                                        onClick = { backStack.add(Destination.LicenseOverview) },
+                                                        shapes = IconButtonDefaults.shapes(),
+                                                    ) {
                                                         Icon(
                                                             painterResource(R.drawable.ic_info),
                                                             contentDescription = stringResource(R.string.licenses)
@@ -159,11 +171,17 @@ class MainActivity : ComponentActivity() {
                                     val printer by viewModel.printer.collectAsStateWithLifecycle()
                                     val videoStreamUrl by viewModel.videoStreamUrl.collectAsStateWithLifecycle()
 
+                                    val scrollBehavior =
+                                        TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
                                     Scaffold(
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .nestedScroll(scrollBehavior.nestedScrollConnection),
                                         contentWindowInsets = WindowInsets(),
                                         topBar = {
-                                        TopAppBar(
+                                            MediumFlexibleTopAppBar(
+                                                scrollBehavior = scrollBehavior,
+                                                subtitle = printer?.let { { Text(it.type.displayName) } },
                                             title = {
                                                 printer?.let {
                                                     Text(
@@ -174,7 +192,10 @@ class MainActivity : ComponentActivity() {
                                                     )
                                                 }
                                             }, navigationIcon = {
-                                                IconButton(onClick = { backStack.removeLastOrNull() }) {
+                                                    IconButton(
+                                                        onClick = { backStack.removeLastOrNull() },
+                                                        shapes = IconButtonDefaults.shapes(),
+                                                    ) {
                                                     Icon(
                                                         painterResource(R.drawable.ic_arrow_back),
                                                         contentDescription = stringResource(R.string.back)
@@ -204,7 +225,10 @@ class MainActivity : ComponentActivity() {
                                             TopAppBar(
                                                 title = { Text(stringResource(R.string.licenses)) },
                                                 navigationIcon = {
-                                                    IconButton(onClick = { backStack.removeLastOrNull() }) {
+                                                    IconButton(
+                                                        onClick = { backStack.removeLastOrNull() },
+                                                        shapes = IconButtonDefaults.shapes(),
+                                                    ) {
                                                         Icon(
                                                             painterResource(R.drawable.ic_arrow_back),
                                                             contentDescription = stringResource(R.string.back)

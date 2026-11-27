@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.core.content.edit
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.ExperimentalTime
 
 /**
  * Remembers when a watch last asked for data.
@@ -15,7 +14,6 @@ import kotlin.time.ExperimentalTime
  * window keeps the chain alive while those requests keep arriving — and lets it stop once the
  * complication is removed.
  */
-@OptIn(ExperimentalTime::class)
 class WearInterest(context: Context) {
 
     private val prefs =

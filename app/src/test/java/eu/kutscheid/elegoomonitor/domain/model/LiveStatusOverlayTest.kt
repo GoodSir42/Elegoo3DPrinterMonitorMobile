@@ -6,13 +6,11 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.ExperimentalTime
 
 /**
  * Verifies that a Centauri discovered over UDP (which reports no status there) ends up with its
  * live websocket status woven in, so it looks like any other printer whose status came from UDP.
  */
-@OptIn(ExperimentalTime::class)
 class LiveStatusOverlayTest {
 
     private val json = Json { ignoreUnknownKeys = true }

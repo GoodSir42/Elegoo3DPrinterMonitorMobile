@@ -1,8 +1,6 @@
-@file:OptIn(ExperimentalSharedTransitionApi::class)
 
 package eu.kutscheid.elegoomonitor.presentation
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf

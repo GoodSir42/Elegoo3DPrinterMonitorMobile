@@ -1,6 +1,5 @@
 package eu.kutscheid.elegoomonitor.presentation
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,23 +9,19 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import eu.kutscheid.elegoomonitor.R
@@ -73,6 +68,7 @@ private fun PrinterCard(
 ) {
     Card(
         onClick = onClick,
+        shape = MaterialTheme.shapes.extraLarge,
         modifier = modifier
             .fillMaxWidth()
             .sharedBounds(printerDetails(printer.id))
@@ -90,8 +86,7 @@ private fun PrinterCard(
             ) {
                 Text(
                     text = printer.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     modifier = Modifier
                         .sharedBounds(printerNameKey(printer.id))
                         .weight(1f)
@@ -104,25 +99,13 @@ private fun PrinterCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Image(
-                    painter = painterResource(
-                        when (printer.type) {
-                            PrinterType.MARS_4 -> R.drawable.printer_mars4ultra
-                            PrinterType.SATURN_3 -> R.drawable.printer_saturn3ultra
-                            PrinterType.CENTAURI_CARBON -> R.drawable.printer_default
-                            PrinterType.UNKNOWN -> R.drawable.printer_default
-                        }
-                    ),
-                    contentDescription = stringResource(
-                        R.string.content_description_printer_image,
-                        printer.type.displayName
-                    ),
-                    modifier = Modifier
-                        .size(72.dp)
-                        .printerSharedElement(printerImageKey(printer.id))
+                PrinterImage(
+                    type = printer.type,
+                    size = 80.dp,
+                    modifier = Modifier.printerSharedElement(printerImageKey(printer.id)),
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -153,8 +136,6 @@ private fun PrinterCard(
         }
     }
 }
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PrinterProgress(progress: Float) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -169,8 +150,8 @@ private fun PrinterProgress(progress: Float) {
             )
             Text(
                 text = stringResource(R.string.printer_progress_percent_short, progress * 100),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
         LinearWavyProgressIndicator(

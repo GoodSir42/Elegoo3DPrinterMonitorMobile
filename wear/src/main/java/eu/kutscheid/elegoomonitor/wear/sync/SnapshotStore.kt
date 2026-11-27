@@ -10,14 +10,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.ExperimentalTime
 
 /**
  * The watch's local cache of whatever the phone last published, plus the throttle for asking the
  * phone to scan again. Everything the complication renders comes from here, so it can be drawn
  * without any radio work.
  */
-@OptIn(ExperimentalTime::class)
 class SnapshotStore(context: Context) {
 
     private val prefs: SharedPreferences =
