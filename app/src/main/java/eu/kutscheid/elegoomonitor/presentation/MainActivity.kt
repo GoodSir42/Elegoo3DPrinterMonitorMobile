@@ -41,6 +41,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import eu.kutscheid.elegoomonitor.R
+import eu.kutscheid.elegoomonitor.presentation.notification.RequestNotificationPermission
 import eu.kutscheid.elegoomonitor.ui.theme.ElegooMonitorTheme
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -57,6 +58,8 @@ class MainActivity : ComponentActivity() {
                 val backStack = rememberNavBackStack(Destination.InitialLoading)
                 // Discovery keeps retrying while this is missing and picks up once it is granted.
                 val localNetworkPermission = rememberLocalNetworkPermissionState()
+                // Finished-print notifications from the widget refresh; asked after the network one.
+                RequestNotificationPermission(enabled = localNetworkPermission.isGranted)
                 val printerViewModel = koinViewModel<PrinterInfoViewModel>()
                 val printerList by printerViewModel.printerInfo.collectAsStateWithLifecycle()
 

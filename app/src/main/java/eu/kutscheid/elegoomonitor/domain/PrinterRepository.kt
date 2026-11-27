@@ -8,6 +8,7 @@ import eu.kutscheid.elegoomonitor.data.model.PrinterItem
 import eu.kutscheid.elegoomonitor.data.model.StatusMessage
 import eu.kutscheid.elegoomonitor.domain.model.FullPrinterEntity
 import eu.kutscheid.elegoomonitor.domain.model.PrinterEntity
+import eu.kutscheid.elegoomonitor.domain.model.PrinterStatus
 import eu.kutscheid.elegoomonitor.domain.model.isActivePrint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -112,13 +113,25 @@ class DataRepository(
     /**
      * As [snapshotPrinters], but keeping the layer and timing fields. The widget refresh uses this so
      * a single discovery window can feed both the widget and the watch complication.
+     *
+     * [awaitIds] are printers the caller needs a real status for (e.g. prints being watched for
+     * completion): the early return then also waits until each of them has reported a known status,
+     * and can happen even if none of them is printing anymore.
      */
-    suspend fun snapshotFullPrinters(window: Duration): List<FullPrinterEntity> {
+    suspend fun snapshotFullPrinters(
+        window: Duration,
+        awaitIds: Set<String> = emptySet(),
+    ): List<FullPrinterEntity> {
         var latest = emptyList<FullPrinterEntity>()
         withTimeoutOrNull(window) {
             printers.first { snapshot ->
                 latest = snapshot
-                snapshot.any { it.status.isActivePrint }
+                // A websocket-reporting printer is Unknown until its first live frame arrives.
+                val reported = snapshot
+                    .filter { it.status != PrinterStatus.Unknown }
+                    .mapTo(mutableSetOf()) { it.id }
+                val awaitedReported = reported.containsAll(awaitIds)
+                awaitedReported && (awaitIds.isNotEmpty() || snapshot.any { it.status.isActivePrint })
             }
         }
         return latest

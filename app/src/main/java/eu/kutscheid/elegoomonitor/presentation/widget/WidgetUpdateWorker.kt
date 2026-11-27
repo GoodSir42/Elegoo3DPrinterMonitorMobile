@@ -19,6 +19,8 @@ import eu.kutscheid.elegoomonitor.data.wear.WearSyncPublisher
 import eu.kutscheid.elegoomonitor.domain.DataRepository
 import eu.kutscheid.elegoomonitor.domain.model.FullPrinterEntity
 import eu.kutscheid.elegoomonitor.domain.model.isActivePrint
+import eu.kutscheid.elegoomonitor.presentation.notification.ObservedPrinter
+import eu.kutscheid.elegoomonitor.presentation.notification.PrintCompletionNotifier
 import eu.kutscheid.elegoomonitor.shared.sync.PrintSnapshot
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
@@ -47,14 +49,26 @@ class WidgetUpdateWorker(
     override suspend fun doWork(): Result {
         val capturedAt = Clock.System.now().toEpochMilliseconds()
 
-        val active = try {
-            dataRepository.snapshotFullPrinters(FETCH_WINDOW)
-                .filter { it.status.isActivePrint }
-                // Most-progressed first: the widget shows the leading prints and the watch the first.
-                .sortedByDescending { it.progress }
+        val completionNotifier = PrintCompletionNotifier(applicationContext)
+        val discovered = try {
+            dataRepository.snapshotFullPrinters(
+                window = FETCH_WINDOW,
+                awaitIds = completionNotifier.trackedPrinterIds(),
+            )
         } catch (ex: Throwable) {
             logger.e(ex) { "widget fetch failed" }
             null
+        }
+        val active = discovered
+            ?.filter { it.status.isActivePrint }
+            // Most-progressed first: the widget shows the leading prints and the watch the first.
+            ?.sortedByDescending { it.progress }
+
+        discovered?.let { printers ->
+            completionNotifier.onPrintersDiscovered(
+                observed = printers.map { ObservedPrinter(it.id, it.name, it.status) },
+                nowEpochMs = capturedAt,
+            )
         }
 
         if (active != null) {
