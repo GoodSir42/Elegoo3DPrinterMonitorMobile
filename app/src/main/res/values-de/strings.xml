@@ -22,6 +22,7 @@
     <string name="widget_searching">Suche nach Druckern…</string>
     <string name="widget_no_active_prints">Keine laufenden Drucke</string>
     <string name="widget_refresh">Aktualisieren</string>
+    <string name="widget_refreshing">Aktualisiere…</string>
     <string name="widget_loading">Wird geladen…</string>
     <string name="notification_channel_print_done">Fertige Drucke</string>
     <string name="notification_channel_print_done_description">Benachrichtigung, wenn die Hintergrundaktualisierung einen fertigen Druck findet</string>

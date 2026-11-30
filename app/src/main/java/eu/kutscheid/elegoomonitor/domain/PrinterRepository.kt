@@ -97,6 +97,13 @@ class DataRepository(
             }
         }.shareIn(scope, started = SharingStarted.WhileSubscribed())
 
+    /**
+     * Live discovery results with websocket status overlaid, for callers that only listen for a
+     * bounded time (e.g. the widget while its Glance session is alive). Collecting keeps the UDP
+     * socket and websockets open, so don't hold it indefinitely from the background.
+     */
+    fun liveFullPrinters(): Flow<List<FullPrinterEntity>> = printers
+
     fun getPrinterList(): Flow<List<PrinterEntity>> =
         printers.map { fullPrinters -> fullPrinters.map { PrinterEntity(it) } }
 

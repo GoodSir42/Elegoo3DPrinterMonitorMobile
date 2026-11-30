@@ -1,5 +1,7 @@
 package eu.kutscheid.elegoomonitor.presentation
 
+import android.text.TextUtils
+import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -289,10 +291,18 @@ private fun StreamCard(url: String, modifier: Modifier = Modifier) {
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {
+                        // AndroidView defaults to WRAP_CONTENT, which puts WebView into its
+                        // content-sized mode where CSS percentage heights resolve to 0. The real
+                        // size comes from the Compose modifier, so just fill it.
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
                         setBackgroundColor(android.graphics.Color.BLACK)
-                        settings.useWideViewPort = true
-                        settings.loadWithOverviewMode = true
-                        loadUrl(url)
+                        // Loading the stream URL directly makes Chromium show it as a bare image
+                        // document at its intrinsic size (640x360), which it never scales up, so on
+                        // wide screens it sat in a corner. Wrapping it lets CSS fit it to the view.
+                        loadDataWithBaseURL(url, streamPageHtml(url), "text/html", "utf-8", null)
                     }
                 },
                 onRelease = { it.destroy() },
@@ -302,6 +312,24 @@ private fun StreamCard(url: String, modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+/**
+ * A page whose only content is the stream, letterboxed to fill the viewport at any size. The URL
+ * comes from discovery (printer IP + fixed path) but is escaped anyway since it lands in markup.
+ */
+private fun streamPageHtml(url: String): String {
+    val src = TextUtils.htmlEncode(url)
+    return """
+        <!doctype html>
+        <html><head>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+          html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+          img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        </style>
+        </head><body><img src="$src" alt=""></body></html>
+    """.trimIndent()
 }
 
 @Preview(showBackground = true)

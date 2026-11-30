@@ -2,9 +2,7 @@ package eu.kutscheid.elegoomonitor.presentation.widget
 
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
-import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -18,9 +16,9 @@ import eu.kutscheid.elegoomonitor.data.wear.WearInterest
 import eu.kutscheid.elegoomonitor.data.wear.WearSyncPublisher
 import eu.kutscheid.elegoomonitor.domain.DataRepository
 import eu.kutscheid.elegoomonitor.domain.model.FullPrinterEntity
-import eu.kutscheid.elegoomonitor.domain.model.isActivePrint
 import eu.kutscheid.elegoomonitor.presentation.notification.ObservedPrinter
 import eu.kutscheid.elegoomonitor.presentation.notification.PrintCompletionNotifier
+import eu.kutscheid.elegoomonitor.presentation.widget.PrinterWidgetScheduler.INTERVAL
 import eu.kutscheid.elegoomonitor.shared.sync.PrintSnapshot
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
@@ -30,7 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Does a single quick discovery fetch, writes the active prints into the widget's Glance state and
  * publishes the leading one to any paired watch, then schedules the next run. WorkManager's real
- * periodic minimum is 15 minutes, so a ~5-minute cadence is achieved by a self-rescheduling one-time
+ * periodic minimum is 15 minutes, so a ~10-minute cadence is achieved by a self-rescheduling one-time
  * job. The OS may still stretch the interval under Doze.
  *
  * The watch shares this fetch rather than scanning for itself, which would keep its radio awake far
@@ -56,10 +54,7 @@ class WidgetUpdateWorker(
             logger.e(ex) { "widget fetch failed" }
             null
         }
-        val active = discovered
-            ?.filter { it.status.isActivePrint }
-            // Most-progressed first: the widget shows the leading prints and the watch the first.
-            ?.sortedByDescending { it.progress }
+        val active = discovered?.activePrints()
 
         discovered?.let { printers ->
             completionNotifier.onPrintersDiscovered(
@@ -68,20 +63,8 @@ class WidgetUpdateWorker(
             )
         }
 
-        if (active != null) {
-            writeState(
-                WidgetData(
-                    printers = active.take(MAX_WIDGET_PRINTERS).map {
-                        WidgetPrinter(
-                            name = it.name,
-                            progress = it.progress.toFloat(),
-                            status = it.status
-                        )
-                    },
-                    updatedAtEpochMs = capturedAt,
-                    hasData = true
-                )
-            )
+        if (discovered != null && active != null) {
+            writeState(discovered.toWidgetData(capturedAt))
             WearSyncPublisher(applicationContext).publish(
                 snapshot = active.firstOrNull()?.toPrintSnapshot(capturedAt),
                 capturedAtEpochMs = capturedAt,
@@ -117,16 +100,8 @@ class WidgetUpdateWorker(
 
     private suspend fun writeState(data: WidgetData) {
         val manager = GlanceAppWidgetManager(applicationContext)
-        val ids = manager.getGlanceIds(PrinterWidget::class.java)
-        val encoded = WidgetState.encode(data)
-        ids.forEach { id ->
-            updateAppWidgetState(
-                applicationContext,
-                PreferencesGlanceStateDefinition,
-                id
-            ) { prefs ->
-                prefs.toMutablePreferences().apply { this[WidgetState.DataKey] = encoded }
-            }
+        manager.getGlanceIds(PrinterWidget::class.java).forEach { id ->
+            WidgetState.write(applicationContext, id, data)
         }
         PrinterWidget().updateAll(applicationContext)
     }
@@ -134,7 +109,6 @@ class WidgetUpdateWorker(
     companion object {
         /** Window we stay subscribed to discovery: enough for the UDP reply and a first websocket frame. */
         val FETCH_WINDOW = 8.seconds
-        const val MAX_WIDGET_PRINTERS = 2
     }
 }
 
@@ -149,7 +123,10 @@ private fun FullPrinterEntity.toPrintSnapshot(capturedAtEpochMs: Long) = PrintSn
     capturedAtEpochMs = capturedAtEpochMs,
 )
 
-/** Enqueues the self-rescheduling widget refresh chain. */
+/**
+ * Enqueues the self-rescheduling background refresh chain. The widget's Refresh button doesn't go
+ * through here: it listens to discovery live inside the Glance session instead (see [PrinterWidget]).
+ */
 object PrinterWidgetScheduler {
     private const val UNIQUE_WORK = "printer_widget_refresh"
     private val INTERVAL = 10.minutes
@@ -174,17 +151,20 @@ object PrinterWidgetScheduler {
             )
             .build()
 
-    /** Schedules the next refresh ~5 minutes out (used both to bootstrap and to chain from the worker). */
+    /**
+     * Queues the next refresh [INTERVAL] out. Called from inside the running worker, so it appends to
+     * the chain: REPLACE would cancel the very worker that is calling it (and swallow its retry).
+     */
     fun schedule(context: Context) {
         WorkManager.getInstance(context)
             .enqueueUniqueWork(
                 UNIQUE_WORK,
-                ExistingWorkPolicy.REPLACE,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request(INTERVAL.inWholeSeconds)
             )
     }
 
-    /** Runs a refresh as soon as constraints allow, then continues the 5-minute chain. */
+    /** Restarts the chain with a refresh as soon as constraints allow (first widget placed). */
     fun scheduleNow(context: Context) {
         WorkManager.getInstance(context)
             .enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.REPLACE, requestImmediate())

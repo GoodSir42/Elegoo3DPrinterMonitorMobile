@@ -25,11 +25,22 @@
         <activity
             android:name=".presentation.MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.ElegooMonitor">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Widget deep links: elegoomonitor://dashboard and elegoomonitor://printer/<id> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="elegoomonitor" />
+                <data android:host="dashboard" />
+                <data android:host="printer" />
             </intent-filter>
         </activity>
 

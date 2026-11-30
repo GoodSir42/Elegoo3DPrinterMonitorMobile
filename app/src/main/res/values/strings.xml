@@ -24,6 +24,7 @@
     <string name="widget_searching">Searching for printers…</string>
     <string name="widget_no_active_prints">No active prints</string>
     <string name="widget_refresh">Refresh</string>
+    <string name="widget_refreshing">Refreshing…</string>
     <string name="widget_loading">Loading…</string>
     <string name="notification_channel_print_done">Finished prints</string>
     <string name="notification_channel_print_done_description">Notifies you when a print found by the background refresh has finished</string>
