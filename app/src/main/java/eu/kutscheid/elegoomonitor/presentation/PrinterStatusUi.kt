@@ -23,7 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,7 +36,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -82,9 +85,14 @@ internal fun StatusPill(status: PrinterStatus, modifier: Modifier = Modifier) {
     }
 }
 
-/** A distinct Material shape per status, so the state also reads without relying on color alone. */
+/**
+ * A distinct Material shape per status, so the state also reads without relying on color alone.
+ * [pausedShape] lets callers pick what suits their aspect: the wide pill reads well in the small
+ * badge, but looks cramped behind a square image.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun shapeForStatus(status: PrinterStatus): RoundedPolygon = when (status) {
+private fun shapeForStatus(status: PrinterStatus, pausedShape: RoundedPolygon): RoundedPolygon =
+    when (status) {
     PrinterStatus.Ready -> MaterialShapes.Circle
     PrinterStatus.Preparing -> MaterialShapes.SoftBurst
     PrinterStatus.Printing,
@@ -93,7 +101,7 @@ private fun shapeForStatus(status: PrinterStatus): RoundedPolygon = when (status
     PrinterStatus.Lifting -> MaterialShapes.Cookie9Sided
 
     PrinterStatus.Pausing,
-    PrinterStatus.Paused -> MaterialShapes.Pill
+    PrinterStatus.Paused -> pausedShape
 
     PrinterStatus.Cancelling,
     PrinterStatus.Cancelled -> MaterialShapes.Clover4Leaf
@@ -115,29 +123,55 @@ private val PrinterStatus.isWorking: Boolean
         else -> false
     }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MorphingStatusShape(
     status: PrinterStatus,
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    var from by remember { mutableStateOf(shapeForStatus(status)) }
-    var to by remember { mutableStateOf(shapeForStatus(status)) }
+    val shape = rememberStatusShape(status)
+    Box(modifier.drawStatusShape(shape, color))
+}
+
+/**
+ * The status's Material shape, morphing from the previous status's shape whenever it changes and
+ * spinning slowly while the printer is working. Drawn with [drawStatusShape]; used by the status
+ * pill's badge and behind the printer image on the detail screen. Values are read lazily so the
+ * animations only invalidate drawing, not composition.
+ */
+internal class StatusShapeState(
+    private val morphProvider: () -> Morph,
+    private val progressProvider: () -> Float,
+    private val rotationProvider: () -> Float,
+) {
+    val morph: Morph get() = morphProvider()
+    val morphProgress: Float get() = progressProvider()
+    val rotation: Float get() = rotationProvider()
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+internal fun rememberStatusShape(
+    status: PrinterStatus,
+    pausedShape: RoundedPolygon = MaterialShapes.Pill,
+): StatusShapeState {
+    var from by remember { mutableStateOf(shapeForStatus(status, pausedShape)) }
+    var to by remember { mutableStateOf(shapeForStatus(status, pausedShape)) }
     val progress = remember { Animatable(1f) }
     val morphSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(status) {
-        val target = shapeForStatus(status)
+        val target = shapeForStatus(status, pausedShape)
         if (target === to) return@LaunchedEffect
         from = to
         to = target
         progress.snapTo(0f)
         progress.animateTo(1f, morphSpec)
     }
-    val morph = remember(from, to) { Morph(from, to) }
+    val morph = remember { derivedStateOf { Morph(from, to) } }
 
-    val rotation = if (status.isWorking) {
-        val spin by rememberInfiniteTransition(label = "statusSpin").animateFloat(
+    // Only run the infinite animation while it is visible, so an idle screen stops drawing frames.
+    val rotation: State<Float> = if (status.isWorking) {
+        rememberInfiniteTransition(label = "statusSpin").animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
@@ -148,27 +182,28 @@ private fun MorphingStatusShape(
             ),
             label = "statusSpinRotation",
         )
-        spin
     } else {
-        0f
+        remember { mutableFloatStateOf(0f) }
     }
-
-    Box(
-        modifier
-            .graphicsLayer { rotationZ = rotation }
-            .drawWithCache {
-                // Material shapes are normalized to a unit square; scale them up to our size.
-                val scale = Matrix().apply { scale(size.width, size.height) }
-                val path = Path()
-                onDrawBehind {
-                    path.rewind()
-                    morph.toPath(progress.value, path)
-                    path.transform(scale)
-                    drawPath(path, color)
-                }
-            }
-    )
+    return remember(morph, progress, rotation) {
+        StatusShapeState({ morph.value }, { progress.value }, { rotation.value })
+    }
 }
+
+/** Fills the bounds with the (morphing, rotating) status shape in [color], behind the content. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+internal fun Modifier.drawStatusShape(shape: StatusShapeState, color: Color): Modifier =
+    drawWithCache {
+        // Material shapes are normalized to a unit square; scale them up to our size.
+        val scale = Matrix().apply { scale(size.width, size.height) }
+        val path = Path()
+        onDrawBehind {
+            path.rewind()
+            shape.morph.toPath(shape.morphProgress, path)
+            path.transform(scale)
+            rotate(shape.rotation) { drawPath(path, color) }
+        }
+    }
 
 @Composable
 internal fun statusLabel(status: PrinterStatus): String = stringResource(status.labelResId())

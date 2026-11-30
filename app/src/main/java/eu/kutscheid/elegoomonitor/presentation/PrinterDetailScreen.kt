@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -80,7 +81,9 @@ fun PrinterDetailScreen(
         }
 
         videoStreamUrl?.let {
-            item { StreamCard(url = it) }
+            item(span = StaggeredGridItemSpan.FullLine) {
+                StreamCard(url = it)
+            }
         }
 
         item {
@@ -110,6 +113,7 @@ private fun HeaderCard(printer: FullPrinterEntity, modifier: Modifier = Modifier
             PrinterImage(
                 type = printer.type,
                 size = 128.dp,
+                status = printer.status,
                 modifier = Modifier.printerSharedElement(printerImageKey(printer.id)),
             )
             StatusPill(
@@ -124,7 +128,6 @@ private fun HeaderCard(printer: FullPrinterEntity, modifier: Modifier = Modifier
 private fun InfoList(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
     DetailList(
         entries = buildList {
-            add(DetailEntry(stringResource(R.string.detail_label_model), printer.type.displayName))
             if (printer.resolution != null) {
                 add(
                     DetailEntry(
@@ -198,6 +201,7 @@ private fun ProgressCard(printer: FullPrinterEntity, modifier: Modifier = Modifi
         }
     }
 }
+
 @Composable
 private fun StatsCard(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
     val eta = remember(printer.estimatedTime) {
@@ -299,6 +303,7 @@ private fun StreamCard(url: String, modifier: Modifier = Modifier) {
         }
     }
 }
+
 @Preview(showBackground = true)
 @Composable
 private fun PrinterDetailScreenPreview() {
@@ -323,6 +328,7 @@ private fun PrinterDetailScreenPreview() {
         )
     }
 }
+
 @Preview(showBackground = true, widthDp = 840, heightDp = 720)
 @Composable
 private fun PrinterDetailScreenWidePreview() {
