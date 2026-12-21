@@ -15,11 +15,13 @@ import co.touchlab.kermit.Logger
 import eu.kutscheid.elegoomonitor.R
 import eu.kutscheid.elegoomonitor.presentation.MainActivity
 import kotlinx.serialization.json.Json
+import org.koin.core.annotation.Factory
 
 /**
  * Remembers which prints the background refresh has seen running and posts a notification once a
  * later refresh discovers one of them completed.
  */
+@Factory
 class PrintCompletionNotifier(private val context: Context) {
 
     private val logger = Logger.withTag("PRINT_DONE")

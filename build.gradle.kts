@@ -7,4 +7,5 @@ plugins {
     alias(libs.plugins.playUpload) apply false
     alias(libs.plugins.kover)
     alias(libs.plugins.aboutlibraries) apply false
+    alias(libs.plugins.koin.compiler) apply false
 }

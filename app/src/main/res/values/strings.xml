@@ -11,7 +11,6 @@
     <string name="licenses">Open Source Licenses</string>
     <string name="estimated_leftover_time">Estimated Leftover Time: %1$s</string>
     <string name="elapsed_time">Elapsed Time: %1$s</string>
-    <string name="current_layer">Layer %1$d / %2$d</string>
     <string name="printer_progress_percent_short" translatable="false">%1$.0f%%</string>
     <string name="detail_label_model">Model</string>
     <string name="detail_label_resolution">Resolution</string>
@@ -30,4 +29,16 @@
     <string name="notification_channel_print_done_description">Notifies you when a print found by the background refresh has finished</string>
     <string name="notification_print_done_title">Print finished</string>
     <string name="notification_print_done_text">%1$s has finished printing</string>
+    <string name="detail_label_nozzle_temperature">Nozzle</string>
+    <string name="detail_label_bed_temperature">Bed</string>
+    <string name="temperature_value" translatable="false">%1$.0f °C</string>
+    <string name="detail_section_print">Print</string>
+    <string name="detail_section_temperatures">Temperatures</string>
+    <string name="detail_section_printer">Printer</string>
+    <string name="detail_label_layer">Layer</string>
+    <string name="temperature_target">Target %1$.0f °C</string>
+    <string name="temperature_heater_off">Heater off</string>
+    <string name="detail_value_layer" translatable="false">%1$d / %2$d</string>
+    <string name="detail_section_controls">Controls</string>
+    <string name="detail_label_light">Light</string>
 </resources>

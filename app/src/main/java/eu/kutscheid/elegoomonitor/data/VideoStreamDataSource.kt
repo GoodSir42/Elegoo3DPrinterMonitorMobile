@@ -5,7 +5,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.head
 import io.ktor.client.statement.HttpResponse
+import io.ktor.utils.io.CancellationException
+import org.koin.core.annotation.Singleton
 
+@Singleton
 class VideoStreamDataSource {
 
     private val logger = Logger.withTag("NETWORK")
@@ -22,6 +25,8 @@ class VideoStreamDataSource {
         (response.status.value < 400).also {
             logger.d { "video HEAD $url -> ${response.status} (available=$it)" }
         }
+    } catch (ex: CancellationException) {
+        throw ex
     } catch (ex: Throwable) {
         logger.d(ex) { "video HEAD $url failed, treating as unavailable" }
         false

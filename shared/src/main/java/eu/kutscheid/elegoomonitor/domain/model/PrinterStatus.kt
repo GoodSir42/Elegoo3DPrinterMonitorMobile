@@ -1,5 +1,6 @@
 package eu.kutscheid.elegoomonitor.domain.model
 
+import eu.kutscheid.elegoomonitor.domain.model.PrinterStatus.Companion.MACHINE_PRINTING
 import eu.kutscheid.elegoomonitor.shared.R
 import kotlinx.serialization.Serializable
 
@@ -36,13 +37,41 @@ enum class PrinterStatus {
             else -> Unknown
         }
 
-        fun fromLiveStatusCode(code: Int?): PrinterStatus = when (code) {
-            0 -> Ready
-            9 -> Complete
-            13 -> Printing
-            20 -> Preparing
-            else -> Unknown
+        /**
+         * Maps the `PrintInfo.Status` code of the websocket status feed (protocol V3, e.g. the
+         * Centauri Carbon) to a status. These codes differ from the UDP ones in [fromStatusCode].
+         *
+         * [machineStates] is the frame's `CurrentStatus` list. Codes 0 and 1 mean different things
+         * depending on whether it contains [MACHINE_PRINTING]: while a job runs they are
+         * preparation steps, otherwise "waiting" and "stopping".
+         *
+         * Taken from how the printer's own web UI labels the codes. It never labels 7, but only
+         * checks it next to pausing (5) and resuming (12) to disable the pause and stop buttons; it
+         * is assumed to be the stop in progress.
+         */
+        fun fromLiveStatusCode(code: Int?, machineStates: List<Int> = emptyList()): PrinterStatus {
+            val jobRunning = MACHINE_PRINTING in machineStates
+            return when (code) {
+                0 -> if (jobRunning) Preparing else Ready
+                1 -> if (jobRunning) Preparing else Cancelling
+                5 -> Pausing
+                6 -> Paused
+                7 -> Cancelling
+                8, 14 -> Cancelled
+                9 -> Complete
+                // Checking the file before it starts.
+                10 -> Preparing
+                // Resuming after a pause or a power loss.
+                12 -> Printing
+                13 -> Printing
+                // Preparation steps the web UI shows as one "loading" state.
+                15, 16, 18, 19, 20, 21 -> Preparing
+                else -> Unknown
+            }
         }
+
+        /** `CurrentStatus` entry of the websocket feed meaning a print job is active. */
+        private const val MACHINE_PRINTING = 1
 
     }
 }

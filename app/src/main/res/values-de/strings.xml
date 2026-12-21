@@ -10,7 +10,6 @@
     <string name="licenses">Open-Source-Lizenzen</string>
     <string name="estimated_leftover_time">Geschätzte Restzeit: %1$s</string>
     <string name="elapsed_time">Vergangene Zeit: %1$s</string>
-    <string name="current_layer">Schicht %1$d / %2$d</string>
     <string name="detail_label_model">Modell</string>
     <string name="detail_label_resolution">Auflösung</string>
     <string name="detail_label_firmware">Firmware</string>
@@ -28,4 +27,14 @@
     <string name="notification_channel_print_done_description">Benachrichtigung, wenn die Hintergrundaktualisierung einen fertigen Druck findet</string>
     <string name="notification_print_done_title">Druck fertig</string>
     <string name="notification_print_done_text">%1$s hat den Druck abgeschlossen</string>
+    <string name="detail_label_nozzle_temperature">Düse</string>
+    <string name="detail_label_bed_temperature">Druckbett</string>
+    <string name="detail_section_print">Druck</string>
+    <string name="detail_section_temperatures">Temperaturen</string>
+    <string name="detail_section_printer">Drucker</string>
+    <string name="detail_label_layer">Schicht</string>
+    <string name="temperature_target">Ziel %1$.0f °C</string>
+    <string name="temperature_heater_off">Heizung aus</string>
+    <string name="detail_section_controls">Steuerung</string>
+    <string name="detail_label_light">Beleuchtung</string>
 </resources>

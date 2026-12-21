@@ -33,6 +33,12 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import org.koin.core.annotation.Singleton
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -40,6 +46,10 @@ private val RECONNECT_DELAY = 5.seconds
 
 private const val VIDEO_STREAM_PORT = 3031
 
+/** SDCP command changing printer settings such as lights and fans (`EDIT_PRINTER_STATUS_DATA`). */
+private const val CMD_EDIT_STATUS = 403
+
+@Singleton
 class DataRepository(
     udpDataSource: UdpDataSource,
     private val wsDataSource: WebSocketDataSource,
@@ -155,6 +165,26 @@ class DataRepository(
     suspend fun getVideoStreamUrl(ipAddress: String): String? {
         val url = "http://$ipAddress:$VIDEO_STREAM_PORT/video"
         return url.takeIf { videoDataSource.isStreamAvailable(it) }
+    }
+
+    /**
+     * Switches the printer's light on or off and returns whether the printer got the command. The
+     * RGB strip is sent back unchanged, as the printer's own web UI does.
+     */
+    suspend fun setLight(printer: FullPrinterEntity, on: Boolean): Boolean {
+        val light = printer.light ?: return false
+        val data = buildJsonObject {
+            putJsonObject("LightStatus") {
+                put("SecondLight", on)
+                putJsonArray("RgbLight") { light.rgb.forEach { add(it) } }
+            }
+        }
+        return wsDataSource.sendCommand(
+            printer.ipAddress,
+            printer.mainboardID,
+            CMD_EDIT_STATUS,
+            data
+        )
     }
 
     /** Keeps a printer's websocket open, reconnecting with a delay after a normal close or an error. */

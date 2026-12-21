@@ -2,6 +2,9 @@ package eu.kutscheid.elegoomonitor.data.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 
 /**
  * Live status frame pushed over the printer's `/websocket` endpoint (SDCP `sdcp/status/...` topic).
@@ -41,9 +44,23 @@ data class PrinterRuntimeStatus(
     // Note: the wire key is misspelled "CurrenCoord" by the firmware.
     @SerialName("CurrenCoord")
     val currentCoord: String = "",
+    @SerialName("LightStatus")
+    val lightStatus: LiveLightStatus? = null,
     @SerialName("PrintInfo")
     val printInfo: LivePrintInfo,
 )
+
+@Serializable
+data class LiveLightStatus(
+    // The printer reports 0/1, while the official web UI writes true/false back: accept both.
+    @SerialName("SecondLight")
+    val secondLight: JsonPrimitive = JsonPrimitive(0),
+    @SerialName("RgbLight")
+    val rgbLight: List<Int> = emptyList(),
+) {
+    val isSecondLightOn: Boolean
+        get() = secondLight.booleanOrNull ?: ((secondLight.intOrNull ?: 0) != 0)
+}
 
 @Serializable
 data class LivePrintInfo(

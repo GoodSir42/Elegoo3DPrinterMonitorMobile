@@ -7,10 +7,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
@@ -19,11 +22,15 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,14 +38,21 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import eu.kutscheid.elegoomonitor.R
 import eu.kutscheid.elegoomonitor.domain.model.FullPrinterEntity
+import eu.kutscheid.elegoomonitor.domain.model.LightState
 import eu.kutscheid.elegoomonitor.domain.model.PrinterStatus
 import eu.kutscheid.elegoomonitor.domain.model.PrinterType
+import eu.kutscheid.elegoomonitor.domain.model.Temperature
 import eu.kutscheid.elegoomonitor.ui.theme.ElegooMonitorTheme
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -65,40 +79,48 @@ fun PrinterDetailScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     printer: FullPrinterEntity,
     videoStreamUrl: String? = null,
+    onLightChange: (Boolean) -> Unit = {},
 ) {
     LazyVerticalStaggeredGrid(
-        contentPadding = contentPadding + PaddingValues(16.dp),
-        verticalItemSpacing = 16.dp,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = contentPadding + PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalItemSpacing = 12.dp,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         columns = StaggeredGridCells.Adaptive(300.dp),
         modifier = modifier
             .widthIn(max = MaxContentWidth)
             .fillMaxWidth()
     ) {
         item {
-            HeaderCard(printer)
+            HeroCard(printer)
         }
-        item {
-            InfoList(printer)
-        }
-
         videoStreamUrl?.let {
             item(span = StaggeredGridItemSpan.FullLine) {
-                StreamCard(url = it)
+                StreamCard(url = it, light = printer.light, onLightChange = onLightChange)
             }
         }
-
         item {
-            ProgressCard(printer)
+            PrintSection(printer)
+        }
+        if (printer.nozzleTemperature != null || printer.bedTemperature != null) {
+            item {
+                TemperatureSection(printer)
+            }
+        }
+        // With a camera the light toggle sits on the stream; without one it gets its own row.
+        printer.light?.takeIf { videoStreamUrl == null }?.let { light ->
+            item {
+                ControlsSection(lightOn = light.isOn, onLightChange = onLightChange)
+            }
         }
         item {
-            StatsCard(printer)
+            PrinterInfoSection(printer)
         }
     }
 }
 
+/** Bundles who the printer is with how far along it is: image, status and progress at a glance. */
 @Composable
-private fun HeaderCard(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
+private fun HeroCard(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
     Card(
         shape = MaterialTheme.shapes.extraLarge,
         modifier = modifier
@@ -108,9 +130,9 @@ private fun HeaderCard(printer: FullPrinterEntity, modifier: Modifier = Modifier
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             PrinterImage(
                 type = printer.type,
@@ -118,115 +140,243 @@ private fun HeaderCard(printer: FullPrinterEntity, modifier: Modifier = Modifier
                 status = printer.status,
                 modifier = Modifier.printerSharedElement(printerImageKey(printer.id)),
             )
-            StatusPill(
-                printer.status,
-                modifier = Modifier.sharedBounds(printerStatusKey(printer.id)),
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatusPill(
+                    printer.status,
+                    modifier = Modifier.sharedBounds(printerStatusKey(printer.id)),
+                )
+                ProgressRing(printer.progress)
+            }
         }
     }
 }
 
 @Composable
-private fun InfoList(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
-    DetailList(
-        entries = buildList {
-            if (printer.resolution != null) {
-                add(
-                    DetailEntry(
-                        label = stringResource(R.string.detail_label_resolution),
-                        value = printer.resolution,
-                        modifier = Modifier.printerSharedElement(printerResolutionKey(printer.id)),
-                    )
-                )
-            }
-            add(
-                DetailEntry(
-                    stringResource(R.string.detail_label_firmware),
-                    printer.firmwareVersion
-                )
-            )
-        },
-        modifier = modifier,
+private fun ProgressRing(progressValue: Double, modifier: Modifier = Modifier) {
+    val progress by animateFloatAsState(
+        targetValue = progressValue.toFloat(),
+        label = "printProgress",
     )
-}
-
-@Composable
-private fun ProgressCard(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val progress by animateFloatAsState(
-                targetValue = printer.progress.toFloat(),
-                label = "printProgress",
-            )
-            if (!progress.isNaN()) {
-                Box(contentAlignment = Alignment.Center) {
-                    CircularWavyProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.size(144.dp),
-                    )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = stringResource(
-                                R.string.printer_progress_percent_short,
-                                progress * 100
-                            ),
-                            style = MaterialTheme.typography.displaySmallEmphasized,
-                        )
-                        Text(
-                            text = stringResource(R.string.detail_label_complete),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
-            }
+    if (progress.isNaN()) return
+    Box(contentAlignment = Alignment.Center, modifier = modifier) {
+        CircularWavyProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.size(112.dp),
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = stringResource(
-                    R.string.current_layer,
-                    printer.currentLayer,
-                    printer.totalLayers
-                ),
-                style = MaterialTheme.typography.titleMediumEmphasized,
+                text = stringResource(R.string.printer_progress_percent_short, progress * 100),
+                style = MaterialTheme.typography.headlineMediumEmphasized,
+            )
+            Text(
+                text = stringResource(R.string.detail_label_complete),
+                style = MaterialTheme.typography.labelSmall,
             )
         }
     }
 }
 
 @Composable
-private fun StatsCard(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
+private fun PrintSection(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
     val eta = remember(printer.estimatedTime) {
         Clock.System.now().plus(printer.estimatedTime).format(
             timeFormatter,
             offset = TimeZone.currentSystemDefault().offsetAt(Clock.System.now()),
         )
     }
-    DetailList(
-        entries = listOf(
-            DetailEntry(
-                stringResource(R.string.elapsed_time_label),
-                formatDuration(printer.elapsedTime)
+    Section(title = stringResource(R.string.detail_section_print), modifier = modifier) {
+        DetailList(
+            entries = listOf(
+                DetailEntry(
+                    stringResource(R.string.detail_label_layer),
+                    stringResource(
+                        R.string.detail_value_layer,
+                        printer.currentLayer,
+                        printer.totalLayers
+                    ),
+                ),
+                DetailEntry(
+                    stringResource(R.string.elapsed_time_label),
+                    formatDuration(printer.elapsedTime)
+                ),
+                DetailEntry(
+                    stringResource(R.string.estimated_leftover_time_label),
+                    formatDuration(printer.estimatedTime)
+                ),
+                DetailEntry(stringResource(R.string.eta_label), eta, emphasize = true),
             ),
-            DetailEntry(
-                stringResource(R.string.estimated_leftover_time_label),
-                formatDuration(printer.estimatedTime)
-            ),
-            DetailEntry(stringResource(R.string.eta_label), eta, emphasize = true),
-        ),
-        modifier = modifier,
-    )
+        )
+    }
 }
+
+@Composable
+private fun TemperatureSection(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
+    val readings = buildList {
+        printer.nozzleTemperature?.let {
+            add(stringResource(R.string.detail_label_nozzle_temperature) to it)
+        }
+        printer.bedTemperature?.let {
+            add(stringResource(R.string.detail_label_bed_temperature) to it)
+        }
+    }
+    Section(title = stringResource(R.string.detail_section_temperatures), modifier = modifier) {
+        // Side-by-side tiles joined like a segmented list: two short readings don't need two rows.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) {
+            readings.forEachIndexed { index, [label, temperature] ->
+                TemperatureTile(
+                    label = label,
+                    temperature = temperature,
+                    shape = connectedTileShape(index, readings.size),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemperatureTile(
+    label: String,
+    temperature: Temperature,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = shape,
+        color = SectionContainerColor,
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.temperature_value, temperature.current),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                color = if (temperature.isHeating) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+            Text(
+                text = if (temperature.isHeating) {
+                    stringResource(R.string.temperature_target, temperature.target)
+                } else {
+                    stringResource(R.string.temperature_heater_off)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Large outer corners and small inner ones, the horizontal counterpart of a segmented list. */
+@Composable
+private fun connectedTileShape(index: Int, count: Int): Shape {
+    val outer = MaterialTheme.shapes.large
+    val inner = MaterialTheme.shapes.extraSmall
+    return when {
+        count == 1 -> outer
+        index == 0 -> outer.copy(topEnd = inner.topEnd, bottomEnd = inner.bottomEnd)
+        index == count - 1 -> outer.copy(topStart = inner.topStart, bottomStart = inner.bottomStart)
+        else -> inner
+    }
+}
+
+@Composable
+private fun ControlsSection(
+    lightOn: Boolean,
+    onLightChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Section(title = stringResource(R.string.detail_section_controls), modifier = modifier) {
+        // The whole row toggles; the switch only mirrors the state so there is one touch target.
+        SegmentedListItem(
+            checked = lightOn,
+            onCheckedChange = onLightChange,
+            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+            colors = ListItemDefaults.segmentedColors(containerColor = SectionContainerColor),
+            leadingContent = {
+                Icon(painterResource(R.drawable.ic_lightbulb), contentDescription = null)
+            },
+            trailingContent = {
+                Switch(checked = lightOn, onCheckedChange = null)
+            },
+        ) {
+            Text(stringResource(R.string.detail_label_light))
+        }
+    }
+}
+
+@Composable
+private fun PrinterInfoSection(printer: FullPrinterEntity, modifier: Modifier = Modifier) {
+    Section(title = stringResource(R.string.detail_section_printer), modifier = modifier) {
+        DetailList(
+            entries = buildList {
+                if (printer.resolution != null) {
+                    add(
+                        DetailEntry(
+                            label = stringResource(R.string.detail_label_resolution),
+                            value = printer.resolution,
+                            modifier = Modifier.printerSharedElement(printerResolutionKey(printer.id)),
+                        )
+                    )
+                }
+                add(
+                    DetailEntry(
+                        stringResource(R.string.detail_label_firmware),
+                        printer.firmwareVersion
+                    )
+                )
+            },
+        )
+    }
+}
+
+/** A titled group of related information, the header sitting tight above its content. */
+@Composable
+private fun Section(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmallEmphasized,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(start = 16.dp, top = 4.dp, bottom = 8.dp)
+                .semantics { heading() },
+        )
+        content()
+    }
+}
+
+/**
+ * The screen sits on the plain surface color, which is also the segmented list default, so rows
+ * would have no visible container. A tonal step up makes each section read as one bundle.
+ */
+private val SectionContainerColor: Color
+    @Composable get() = MaterialTheme.colorScheme.surfaceContainer
 
 private class DetailEntry(
     val label: String,
@@ -250,7 +400,7 @@ private fun DetailList(entries: List<DetailEntry>, modifier: Modifier = Modifier
                     trailingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             } else {
-                ListItemDefaults.segmentedColors()
+                ListItemDefaults.segmentedColors(containerColor = SectionContainerColor)
             }
             SegmentedListItem(
                 shapes = ListItemDefaults.segmentedShapes(index = index, count = entries.size),
@@ -282,34 +432,64 @@ private fun formatDuration(duration: Duration): String =
  * frequent status recompositions don't restart the stream.
  */
 @Composable
-private fun StreamCard(url: String, modifier: Modifier = Modifier) {
+private fun StreamCard(
+    url: String,
+    light: LightState?,
+    onLightChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
     ) {
-        key(url) {
-            AndroidView(
-                factory = { context ->
-                    WebView(context).apply {
-                        // AndroidView defaults to WRAP_CONTENT, which puts WebView into its
-                        // content-sized mode where CSS percentage heights resolve to 0. The real
-                        // size comes from the Compose modifier, so just fill it.
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
-                        setBackgroundColor(android.graphics.Color.BLACK)
-                        // Loading the stream URL directly makes Chromium show it as a bare image
-                        // document at its intrinsic size (640x360), which it never scales up, so on
-                        // wide screens it sat in a corner. Wrapping it lets CSS fit it to the view.
-                        loadDataWithBaseURL(url, streamPageHtml(url), "text/html", "utf-8", null)
-                    }
-                },
-                onRelease = { it.destroy() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
-            )
+        Box {
+            key(url) {
+                AndroidView(
+                    factory = { context ->
+                        WebView(context).apply {
+                            // AndroidView defaults to WRAP_CONTENT, which puts WebView into its
+                            // content-sized mode where CSS percentage heights resolve to 0. The
+                            // real size comes from the Compose modifier, so just fill it.
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            )
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                            // Loading the stream URL directly makes Chromium show it as a bare
+                            // image document at its intrinsic size (640x360), which it never scales
+                            // up, so on wide screens it sat in a corner. Wrapping it lets CSS fit
+                            // it to the view.
+                            loadDataWithBaseURL(
+                                url,
+                                streamPageHtml(url),
+                                "text/html",
+                                "utf-8",
+                                null
+                            )
+                        }
+                    },
+                    onRelease = { it.destroy() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f),
+                )
+            }
+            // The light toggle sits on the stream, where its effect is visible right away.
+            light?.let {
+                FilledIconToggleButton(
+                    checked = it.isOn,
+                    onCheckedChange = onLightChange,
+                    shapes = IconButtonDefaults.toggleableShapes(),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_lightbulb),
+                        contentDescription = stringResource(R.string.detail_label_light),
+                    )
+                }
+            }
         }
     }
 }
@@ -352,6 +532,9 @@ private fun PrinterDetailScreenPreview() {
                 elapsedTime = 12345.seconds,
                 estimatedTime = 1.5.hours,
                 progress = 0.62,
+                nozzleTemperature = Temperature(current = 214.6, target = 220.0),
+                bedTemperature = Temperature(current = 24.3, target = 0.0),
+                light = LightState(isOn = true, rgb = listOf(0, 0, 0)),
             )
         )
     }
@@ -377,6 +560,8 @@ private fun PrinterDetailScreenWidePreview() {
                 elapsedTime = 8000.seconds,
                 estimatedTime = 3.2.hours,
                 progress = 0.26,
+                nozzleTemperature = Temperature(current = 219.6, target = 220.0),
+                bedTemperature = Temperature(current = 60.1, target = 60.0),
             )
         )
     }

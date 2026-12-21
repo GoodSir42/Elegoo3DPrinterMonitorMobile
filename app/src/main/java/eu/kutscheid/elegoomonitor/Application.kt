@@ -3,19 +3,18 @@ package eu.kutscheid.elegoomonitor
 import android.app.Application
 import co.touchlab.kermit.LogcatWriter
 import co.touchlab.kermit.Logger
-import eu.kutscheid.elegoomonitor.di.appModule
+import eu.kutscheid.elegoomonitor.di.ElegooMonitorKoinApp
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.workmanager.koin.workManagerFactory
-import org.koin.core.context.startKoin
+import org.koin.plugin.module.dsl.startKoin
 
 class Application: Application() {
     override fun onCreate() {
         super.onCreate()
 
-        startKoin {
+        startKoin<ElegooMonitorKoinApp> {
             androidContext(this@Application)
             workManagerFactory()
-            modules(appModule())
         }
 
         // Initialize Kermit with a LogcatWriter for Android

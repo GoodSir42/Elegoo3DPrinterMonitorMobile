@@ -8,8 +8,10 @@ import com.google.android.gms.wearable.Wearable
 import eu.kutscheid.elegoomonitor.shared.sync.PrintSnapshot
 import eu.kutscheid.elegoomonitor.shared.sync.WearPayload
 import eu.kutscheid.elegoomonitor.shared.sync.WearSync
+import io.ktor.utils.io.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.koin.core.annotation.Factory
 import java.util.concurrent.TimeUnit
 
 /**
@@ -20,6 +22,7 @@ import java.util.concurrent.TimeUnit
  * already scans for the home-screen widget — publishes the result here, and the watch only ever
  * reads a cached snapshot.
  */
+@Factory
 class WearSyncPublisher(private val context: Context) {
 
     private val logger = Logger.withTag("WEAR")
@@ -46,6 +49,8 @@ class WearSyncPublisher(private val context: Context) {
                 )
             }
             logger.d { "published snapshot to data layer: ${snapshot?.printerName ?: "none"}" }
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Throwable) {
             // A missing or outdated Play services install must not fail the widget refresh.
             logger.w(ex) { "publishing snapshot to the data layer failed" }

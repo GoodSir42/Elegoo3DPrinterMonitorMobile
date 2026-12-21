@@ -32,7 +32,7 @@ class LiveStatusOverlayTest {
     """.trimIndent()
 
     private val statusFrame = """
-        {"Status":{"CurrentStatus":[1],"TempOfHotbed":80.0,"TempOfNozzle":255.0,"PrintInfo":{"Status":1,"CurrentLayer":78,"TotalLayer":820,"CurrentTicks":3617.0119000170016,"TotalTicks":32265,"Filename":"model.gcode","TaskId":"fe12dfd1","PrintSpeedPct":100,"Progress":10}},"MainboardID":"504e1b140107103d00000c0000000000","TimeStamp":1785590358,"Topic":"sdcp/status/504e1b140107103d00000c0000000000"}
+        {"Status":{"CurrentStatus":[1],"TempOfHotbed":80.0,"TempOfNozzle":255.0,"PrintInfo":{"Status":13,"CurrentLayer":78,"TotalLayer":820,"CurrentTicks":3617.0119000170016,"TotalTicks":32265,"Filename":"model.gcode","TaskId":"fe12dfd1","PrintSpeedPct":100,"Progress":10}},"MainboardID":"504e1b140107103d00000c0000000000","TimeStamp":1785590358,"Topic":"sdcp/status/504e1b140107103d00000c0000000000"}
     """.trimIndent()
 
     @Test
@@ -51,11 +51,75 @@ class LiveStatusOverlayTest {
         // Live print fields are now populated, identity/attributes preserved from discovery.
         assertEquals("Centauri Carbon", live.name)
         assertEquals(PrinterType.CENTAURI_CARBON, live.type)
-        assertEquals(PrinterStatus.Printing, live.status) // PrintInfo.Status 1 -> Preparing
+        // The websocket feed uses its own status codes: 13 is printing (see fromLiveStatusCode).
+        assertEquals(PrinterStatus.Printing, live.status)
         assertEquals(78L, live.currentLayer)
         assertEquals(820L, live.totalLayers)
         assertEquals(3617.0119000170016.seconds, live.elapsedTime)
         assertEquals((32265.0 - 3617.0119000170016).seconds, live.estimatedTime)
-        assertEquals(78.0 / 820.0, live.progress, 1e-9)
+        // Progress comes from the printer's own percentage, not the layer ratio.
+        assertEquals(0.10, live.progress, 1e-9)
+    }
+
+    @Test
+    fun `websocket status carries nozzle and bed temperatures`() {
+        val discovered = FullPrinterEntity(json.decodeFromString<PrinterItem>(centauriDiscovery))
+        // Discovery doesn't report temperatures.
+        assertEquals(null, discovered.nozzleTemperature)
+        assertEquals(null, discovered.bedTemperature)
+
+        val frame = statusFrame.replace(
+            "\"TempOfNozzle\":255.0",
+            "\"TempOfNozzle\":255.0,\"TempTargetNozzle\":255,\"TempTargetHotbed\":0",
+        )
+        val live = discovered.withLiveStatus(json.decodeFromString<StatusMessage>(frame))
+
+        assertEquals(Temperature(current = 255.0, target = 255.0), live.nozzleTemperature)
+        assertEquals(Temperature(current = 80.0, target = 0.0), live.bedTemperature)
+        assertEquals(true, live.nozzleTemperature?.isHeating)
+        assertEquals(false, live.bedTemperature?.isHeating)
+    }
+
+    @Test
+    fun `websocket status carries the light state`() {
+        val discovered = FullPrinterEntity(json.decodeFromString<PrinterItem>(centauriDiscovery))
+        // Without a LightStatus the printer offers no light control.
+        assertEquals(
+            null,
+            discovered.withLiveStatus(json.decodeFromString<StatusMessage>(statusFrame)).light
+        )
+
+        // The printer reports 0/1 ...
+        val reportedOn = statusFrame.replace(
+            "\"TempOfNozzle\":255.0",
+            "\"TempOfNozzle\":255.0,\"LightStatus\":{\"SecondLight\":1,\"RgbLight\":[10,20,30]}",
+        )
+        assertEquals(
+            LightState(isOn = true, rgb = listOf(10, 20, 30)),
+            discovered.withLiveStatus(json.decodeFromString<StatusMessage>(reportedOn)).light,
+        )
+
+        // ... while its web UI writes true/false back, which can then show up in the status too.
+        val writtenOff = statusFrame.replace(
+            "\"TempOfNozzle\":255.0",
+            "\"TempOfNozzle\":255.0,\"LightStatus\":{\"SecondLight\":false,\"RgbLight\":[0,0,0]}",
+        )
+        assertEquals(
+            false,
+            discovered.withLiveStatus(json.decodeFromString<StatusMessage>(writtenOff)).light?.isOn
+        )
+    }
+
+    @Test
+    fun `a completed print shows full progress even when the printer reports 0`() {
+        val discovered = FullPrinterEntity(json.decodeFromString<PrinterItem>(centauriDiscovery))
+        val finished = statusFrame
+            .replace("\"CurrentStatus\":[1]", "\"CurrentStatus\":[0]")
+            .replace("\"Status\":13,", "\"Status\":9,")
+            .replace("\"Progress\":10", "\"Progress\":0")
+        val live = discovered.withLiveStatus(json.decodeFromString<StatusMessage>(finished))
+
+        assertEquals(PrinterStatus.Complete, live.status)
+        assertEquals(1.0, live.progress, 1e-9)
     }
 }

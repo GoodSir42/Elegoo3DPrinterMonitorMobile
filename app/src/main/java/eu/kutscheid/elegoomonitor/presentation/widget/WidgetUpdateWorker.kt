@@ -20,6 +20,8 @@ import eu.kutscheid.elegoomonitor.presentation.notification.ObservedPrinter
 import eu.kutscheid.elegoomonitor.presentation.notification.PrintCompletionNotifier
 import eu.kutscheid.elegoomonitor.presentation.widget.PrinterWidgetScheduler.INTERVAL
 import eu.kutscheid.elegoomonitor.shared.sync.PrintSnapshot
+import io.ktor.utils.io.CancellationException
+import org.koin.android.annotation.KoinWorker
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -34,22 +36,26 @@ import kotlin.time.Duration.Companion.seconds
  * The watch shares this fetch rather than scanning for itself, which would keep its radio awake far
  * longer than a watch battery tolerates.
  */
+@KoinWorker
 class WidgetUpdateWorker(
     context: Context,
     params: WorkerParameters,
     private val dataRepository: DataRepository,
+    private val completionNotifier: PrintCompletionNotifier,
+    private val wearSyncPublisher: WearSyncPublisher,
 ) : CoroutineWorker(context, params) {
 
     private val logger = Logger.withTag("WIDGET")
     override suspend fun doWork(): Result {
         val capturedAt = Clock.System.now().toEpochMilliseconds()
 
-        val completionNotifier = PrintCompletionNotifier(applicationContext)
         val discovered = try {
             dataRepository.snapshotFullPrinters(
                 window = FETCH_WINDOW,
                 awaitIds = completionNotifier.trackedPrinterIds(),
             )
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Throwable) {
             logger.e(ex) { "widget fetch failed" }
             null
@@ -65,7 +71,7 @@ class WidgetUpdateWorker(
 
         if (discovered != null && active != null) {
             writeState(discovered.toWidgetData(capturedAt))
-            WearSyncPublisher(applicationContext).publish(
+            wearSyncPublisher.publish(
                 snapshot = active.firstOrNull()?.toPrintSnapshot(capturedAt),
                 capturedAtEpochMs = capturedAt,
             )

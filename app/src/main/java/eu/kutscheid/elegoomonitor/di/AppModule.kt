@@ -1,23 +1,17 @@
 package eu.kutscheid.elegoomonitor.di
 
-import eu.kutscheid.elegoomonitor.data.UdpDataSource
-import eu.kutscheid.elegoomonitor.data.VideoStreamDataSource
-import eu.kutscheid.elegoomonitor.data.WebSocketDataSource
-import eu.kutscheid.elegoomonitor.domain.DataRepository
-import eu.kutscheid.elegoomonitor.presentation.PrinterDetailViewModel
-import eu.kutscheid.elegoomonitor.presentation.PrinterInfoViewModel
-import eu.kutscheid.elegoomonitor.presentation.widget.WidgetUpdateWorker
-import org.koin.androidx.workmanager.dsl.workerOf
-import org.koin.core.module.dsl.singleOf
-import org.koin.core.module.dsl.viewModelOf
-import org.koin.dsl.module
+import org.koin.core.annotation.ComponentScan
+import org.koin.core.annotation.KoinApplication
+import org.koin.core.annotation.Module
 
-fun appModule() = module {
-    singleOf(::DataRepository)
-    singleOf(::UdpDataSource)
-    singleOf(::WebSocketDataSource)
-    singleOf(::VideoStreamDataSource)
-    viewModelOf(::PrinterInfoViewModel)
-    viewModelOf(::PrinterDetailViewModel)
-    workerOf(::WidgetUpdateWorker)
-}
+/**
+ * Collects every class annotated with `@Singleton`, `@Factory`, `@KoinViewModel` or `@KoinWorker`
+ * in the app. The Koin compiler plugin builds the definitions and checks at compile time that every
+ * dependency is provided.
+ */
+@Module
+@ComponentScan("eu.kutscheid.elegoomonitor")
+class AppModule
+
+@KoinApplication(modules = [AppModule::class])
+object ElegooMonitorKoinApp

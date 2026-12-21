@@ -235,6 +235,7 @@ class MainActivity : ComponentActivity() {
                                             PrinterDetailScreen(
                                                 printer = it,
                                                 videoStreamUrl = videoStreamUrl,
+                                                onLightChange = viewModel::setLight,
                                                 contentPadding = innerPadding + WindowInsets.systemBars.only(
                                                     WindowInsetsSides.Bottom
                                                 ).asPaddingValues()

@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.playUpload)
     alias(libs.plugins.kover)
     alias(libs.plugins.aboutlibraries)
+    alias(libs.plugins.koin.compiler)
 }
 
 android {
@@ -89,7 +90,7 @@ dependencies {
     implementation(project(":shared"))
     implementation(libs.play.services.wearable)
     implementation(libs.androidx.core)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
@@ -116,6 +117,7 @@ dependencies {
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.core)
     implementation(libs.koin.android)
+    implementation(libs.koin.annotations)
     implementation(libs.koin.compose)
     implementation(libs.koin.composeViewmodel)
     implementation(libs.koin.workmanager)

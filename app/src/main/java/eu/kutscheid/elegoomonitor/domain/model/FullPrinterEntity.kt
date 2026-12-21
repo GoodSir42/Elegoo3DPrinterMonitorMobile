@@ -22,6 +22,9 @@ data class FullPrinterEntity(
     val elapsedTime: Duration,
     val estimatedTime: Duration,
     val progress: Double,
+    val nozzleTemperature: Temperature? = null,
+    val bedTemperature: Temperature? = null,
+    val light: LightState? = null,
 ) {
     constructor(dataModel: PrinterItem) : this(
         lastSeen = Clock.System.now(),
@@ -43,9 +46,12 @@ data class FullPrinterEntity(
         elapsedTime = (dataModel.data.status?.printInfo?.currentTicks ?: 0L).milliseconds,
         estimatedTime = ((dataModel.data.status?.printInfo?.totalTicks
             ?: 0L) - (dataModel.data.status?.printInfo?.currentTicks ?: 0L)).milliseconds,
-        progress = dataModel.data.status?.let { status ->
-            (status.printInfo.currentTicks).toDouble() / (status.printInfo.totalTicks).toDouble()
-        } ?: 0.0
+        progress = progressFor(
+            PrinterStatus.fromStatusCode(dataModel.data.status?.printInfo?.status),
+            dataModel.data.status?.let { status ->
+                (status.printInfo.currentTicks).toDouble() / (status.printInfo.totalTicks).toDouble()
+            } ?: 0.0,
+        ),
     )
 
     /**
@@ -54,15 +60,41 @@ data class FullPrinterEntity(
      */
     fun withLiveStatus(message: StatusMessage): FullPrinterEntity {
         val printInfo = message.status.printInfo
+        val status =
+            PrinterStatus.fromLiveStatusCode(printInfo.status, message.status.currentStatus)
         return copy(
             lastSeen = Clock.System.now(),
-            status = PrinterStatus.fromLiveStatusCode(printInfo.status),
+            status = status,
             currentLayer = printInfo.currentLayer,
             totalLayers = printInfo.totalLayer,
             // Websocket ticks are fractional seconds (unlike the millisecond ticks in the UDP payload).
             elapsedTime = printInfo.currentTicks.seconds,
             estimatedTime = (printInfo.totalTicks - printInfo.currentTicks).seconds,
-            progress = printInfo.progress.toDouble() / 100,
+            progress = progressFor(status, printInfo.progress.toDouble() / 100),
+            nozzleTemperature = Temperature(
+                message.status.tempOfNozzle,
+                message.status.tempTargetNozzle
+            ),
+            bedTemperature = Temperature(
+                message.status.tempOfHotbed,
+                message.status.tempTargetHotbed
+            ),
+            light = message.status.lightStatus?.let { LightState(it.isSecondLightOn, it.rgbLight) },
         )
     }
 }
+
+/**
+ * A finished printer can report its progress reset to 0 (or no ticks at all, which divides to NaN).
+ * Like the printer's own web UI, a completed print always shows as 100%.
+ */
+private fun progressFor(status: PrinterStatus, reported: Double): Double =
+    if (status == PrinterStatus.Complete) 1.0 else reported
+
+/** A heater reading in °C. A [target] of 0 means the heater is off. */
+data class Temperature(val current: Double, val target: Double) {
+    val isHeating: Boolean get() = target > 0.0
+}
+
+/** The printer's light: [isOn] switches the chamber LED, [rgb] is the (separately set) RGB strip. */
+data class LightState(val isOn: Boolean, val rgb: List<Int>)

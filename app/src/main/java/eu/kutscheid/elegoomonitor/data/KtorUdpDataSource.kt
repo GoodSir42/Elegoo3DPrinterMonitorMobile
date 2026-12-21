@@ -32,6 +32,7 @@ import kotlinx.io.Buffer
 import kotlinx.io.readString
 import kotlinx.io.writeString
 import kotlinx.serialization.json.Json
+import org.koin.core.annotation.Singleton
 import kotlin.time.Duration.Companion.seconds
 
 private const val BROADCAST_MESSAGE = "M99999"
@@ -67,6 +68,7 @@ private val CLOSE_TIMEOUT = 5.seconds
  * exposes a single shared stream — the socket is opened for the first listener, reused by everyone
  * who joins while it is live, and closed once they have all gone.
  */
+@Singleton
 class UdpDataSource {
 
     private val logger = Logger.withTag("NETWORK")
@@ -160,6 +162,8 @@ class UdpDataSource {
             if (messageString == BROADCAST_MESSAGE) continue
             try {
                 send(Json.decodeFromString<PrinterItem>(messageString))
+            } catch (ex: io.ktor.utils.io.CancellationException) {
+                throw ex
             } catch (ex: Throwable) {
                 logger.d(ex) { "can't parse message \"$messageString\", ignoring" }
             }
