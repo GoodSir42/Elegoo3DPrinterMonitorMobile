@@ -23,26 +23,27 @@ class StatusMessageParsingTest {
 
     @Test
     fun `websocket status frame decodes into StatusMessage`() {
-        val message = json.decodeFromString<StatusMessage>(statusFrame)
+        (val status, val mainboardID, val timeStamp, val topic) = json.decodeFromString<StatusMessage>(
+            statusFrame
+        )
 
-        assertEquals("504e1b140107103d00000c0000000000", message.mainboardID)
-        assertEquals(1785590358L, message.timeStamp)
-        assertEquals("sdcp/status/504e1b140107103d00000c0000000000", message.topic)
+        assertEquals("504e1b140107103d00000c0000000000", mainboardID)
+        assertEquals(1785590358L, timeStamp)
+        assertEquals("sdcp/status/504e1b140107103d00000c0000000000", topic)
 
-        val status = message.status
         assertEquals(listOf(1), status.currentStatus)
         assertEquals(80.01604921875421, status.tempOfHotbed, 1e-9)
         assertEquals("191.58,212.08,15.04", status.currentCoord)
 
-        val printInfo = status.printInfo
-        assertEquals(13, printInfo.status)
-        assertEquals(78L, printInfo.currentLayer)
-        assertEquals(820L, printInfo.totalLayer)
-        assertEquals(3617.0119000170016, printInfo.currentTicks, 1e-9)
-        assertEquals(32265.0, printInfo.totalTicks, 1e-9)
-        assertEquals(10, printInfo.progress)
-        assertEquals("fe12dfd1-a906-47ce-ae45-e636290a0e1f", printInfo.taskId)
-        assertEquals(100, printInfo.printSpeedPct)
+        (val status1 = status, val currentLayer, val totalLayer, val currentTicks, val totalTicks, val taskId, val printSpeedPct, val progress) = status.printInfo
+        assertEquals(13, status1)
+        assertEquals(78L, currentLayer)
+        assertEquals(820L, totalLayer)
+        assertEquals(3617.0119000170016, currentTicks, 1e-9)
+        assertEquals(32265.0, totalTicks, 1e-9)
+        assertEquals(10, progress)
+        assertEquals("fe12dfd1-a906-47ce-ae45-e636290a0e1f", taskId)
+        assertEquals(100, printSpeedPct)
     }
 
     @Test

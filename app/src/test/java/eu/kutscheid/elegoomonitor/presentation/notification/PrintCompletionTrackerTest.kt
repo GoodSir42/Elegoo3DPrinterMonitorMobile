@@ -17,46 +17,46 @@ class PrintCompletionTrackerTest {
 
     @Test
     fun `starts tracking a printer seen printing`() {
-        val result = PrintCompletionTracker.evaluate(
+        (val stillTracked, val finished) = PrintCompletionTracker.evaluate(
             emptyList(),
             listOf(observed(status = PrinterStatus.Printing)),
             now
         )
-        assertEquals(listOf(TrackedPrint("a", "Printer a", now)), result.stillTracked)
-        assertTrue(result.finished.isEmpty())
+        assertEquals(listOf(TrackedPrint("a", "Printer a", now)), stillTracked)
+        assertTrue(finished.isEmpty())
     }
 
     @Test
     fun `does not notify for a printer that was already complete when first seen`() {
-        val result = PrintCompletionTracker.evaluate(
+        (val stillTracked, val finished) = PrintCompletionTracker.evaluate(
             emptyList(),
             listOf(observed(status = PrinterStatus.Complete)),
             now
         )
-        assertTrue(result.stillTracked.isEmpty())
-        assertTrue(result.finished.isEmpty())
+        assertTrue(stillTracked.isEmpty())
+        assertTrue(finished.isEmpty())
     }
 
     @Test
     fun `reports a tracked print that is now complete`() {
-        val result = PrintCompletionTracker.evaluate(
+        (val stillTracked, val finished) = PrintCompletionTracker.evaluate(
             listOf(tracked()),
             listOf(observed(status = PrinterStatus.Complete)),
             now
         )
-        assertEquals(listOf("a"), result.finished.map { it.printerId })
-        assertTrue(result.stillTracked.isEmpty())
+        assertEquals(listOf("a"), finished.map { it.printerId })
+        assertTrue(stillTracked.isEmpty())
     }
 
     @Test
     fun `drops a tracked print that was cancelled without notifying`() {
-        val result = PrintCompletionTracker.evaluate(
+        (val stillTracked, val finished) = PrintCompletionTracker.evaluate(
             listOf(tracked()),
             listOf(observed(status = PrinterStatus.Cancelled)),
             now
         )
-        assertTrue(result.stillTracked.isEmpty())
-        assertTrue(result.finished.isEmpty())
+        assertTrue(stillTracked.isEmpty())
+        assertTrue(finished.isEmpty())
     }
 
     @Test
@@ -76,12 +76,12 @@ class PrintCompletionTrackerTest {
 
     @Test
     fun `keeps tracking a printer whose status is not known yet`() {
-        val result = PrintCompletionTracker.evaluate(
+        (val stillTracked, val finished) = PrintCompletionTracker.evaluate(
             listOf(tracked()),
             listOf(observed(status = PrinterStatus.Unknown)),
             now
         )
-        assertEquals(listOf(tracked()), result.stillTracked)
-        assertTrue(result.finished.isEmpty())
+        assertEquals(listOf(tracked()), stillTracked)
+        assertTrue(finished.isEmpty())
     }
 }

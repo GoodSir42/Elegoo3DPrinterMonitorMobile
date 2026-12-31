@@ -75,8 +75,8 @@ object PrintCompletionTracker {
 
         val trackedIds = tracked.map { it.printerId }.toSet()
         observed
-            .filter { it.status.isActivePrint && it.id !in trackedIds }
-            .forEach { stillTracked += TrackedPrint(it.id, it.name, nowEpochMs) }
+            .filter { (val id, val status) -> status.isActivePrint && id !in trackedIds }
+            .forEach { (val id, val name) -> stillTracked += TrackedPrint(id, name, nowEpochMs) }
 
         return TrackingResult(stillTracked, finished)
     }

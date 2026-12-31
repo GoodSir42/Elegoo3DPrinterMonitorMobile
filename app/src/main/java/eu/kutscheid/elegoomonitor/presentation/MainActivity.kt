@@ -208,11 +208,11 @@ class MainActivity : ComponentActivity() {
                                                 scrollBehavior = scrollBehavior,
                                                 subtitle = printer?.let { { Text(it.type.displayName) } },
                                             title = {
-                                                printer?.let {
+                                                printer?.let { (val id, val name) ->
                                                     Text(
-                                                        it.name,
+                                                        name,
                                                         modifier = Modifier.sharedBounds(
-                                                            printerNameKey(it.id)
+                                                            printerNameKey(id)
                                                         )
                                                     )
                                                 }

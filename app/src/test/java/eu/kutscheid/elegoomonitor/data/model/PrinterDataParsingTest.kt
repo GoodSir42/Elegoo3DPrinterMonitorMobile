@@ -85,52 +85,58 @@ class PrinterDataParsingTest {
 
     @Test
     fun `flat Centauri format decodes with attributes wrapped and no status`() {
-        val item = json.decodeFromString<PrinterItem>(centauriPayload)
+        (val id, val data) = json.decodeFromString<PrinterItem>(centauriPayload)
 
-        assertEquals("979d4C788A4a78bC777A870F1A02867A", item.id)
-        val attributes = item.data.attributes
-        assertEquals("Centauri Carbon", attributes.name)
-        assertEquals("Centauri Carbon", attributes.machineName)
-        assertEquals("ELEGOO", attributes.brandName)
-        assertEquals("192.168.6.175", attributes.mainboardIP)
-        assertEquals("V1.4.49", attributes.firmwareVersion)
+        assertEquals("979d4C788A4a78bC777A870F1A02867A", id)
+        (val name, val machineName, val firmwareVersion, val mainboardIP, val brandName, val resolution, val sDCPStatus, val capabilities) = data.attributes
+        assertEquals("Centauri Carbon", name)
+        assertEquals("Centauri Carbon", machineName)
+        assertEquals("ELEGOO", brandName)
+        assertEquals("192.168.6.175", mainboardIP)
+        assertEquals("V1.4.49", firmwareVersion)
         // Fields only present in the nested format are absent here.
-        assertNull(attributes.resolution)
-        assertNull(attributes.sDCPStatus)
-        assertEquals(emptyList<String>(), attributes.capabilities)
+        assertNull(resolution)
+        assertNull(sDCPStatus)
+        assertEquals(emptyList<String>(), capabilities)
         // No Status block in the flat format.
-        assertNull(item.data.status)
+        assertNull(data.status)
     }
 
     @Test
     fun `nested Mars format decodes with attributes and status`() {
-        val item = json.decodeFromString<PrinterItem>(marsPayload)
+        (val id, val data) = json.decodeFromString<PrinterItem>(marsPayload)
 
-        assertEquals("f25273b12b094c5a8b9513a30ca60049", item.id)
-        val attributes = item.data.attributes
-        assertEquals("Mars 4 Ultra", attributes.name)
-        assertEquals("ELEGOO Mars 4 Ultra", attributes.machineName)
-        assertEquals("8520x4320", attributes.resolution)
-        assertEquals(listOf("FILE_TRANSFER", "PRINT_CONTROL"), attributes.capabilities)
+        assertEquals("f25273b12b094c5a8b9513a30ca60049", id)
+        (val name, val machineName, val brandName, val resolution, val capabilities) = data.attributes
+        assertEquals("Mars 4 Ultra", name)
+        assertEquals("ELEGOO Mars 4 Ultra", machineName)
+        assertEquals("8520x4320", resolution)
+        assertEquals(listOf("FILE_TRANSFER", "PRINT_CONTROL"), capabilities)
         // Not sent by the nested format.
-        assertNull(attributes.brandName)
+        assertNull(brandName)
 
-        val status = requireNotNull(item.data.status)
-        assertEquals(0, status.currentStatus)
-        assertEquals("", status.printInfo.filename)
+        (val currentStatus, val printInfo) = requireNotNull(data.status)
+        assertEquals(0, currentStatus)
+        assertEquals("", printInfo.filename)
     }
 
     @Test
     fun `both formats map onto the FullPrinterEntity domain model`() {
-        val centauri = FullPrinterEntity(json.decodeFromString<PrinterItem>(centauriPayload))
-        assertEquals(PrinterType.CENTAURI_CARBON, centauri.type)
-        assertEquals(PrinterStatus.Unknown, centauri.status) // no Status block -> Unknown
-        assertNull(centauri.resolution) // not reported by the nested format
-        assertEquals(0.0, centauri.progress, 0.0) // no active print, no divide-by-zero
+        (val type1 = type, val status1 = status, val resolution1 = resolution, val progress) = FullPrinterEntity(
+            json.decodeFromString<PrinterItem>(centauriPayload)
+        )
+        assertEquals(PrinterType.CENTAURI_CARBON, type1)
+        assertEquals(PrinterStatus.Unknown, status1) // no Status block -> Unknown
+        assertNull(resolution1) // not reported by the nested format
+        assertEquals(0.0, progress, 0.0) // no active print, no divide-by-zero
 
-        val mars = FullPrinterEntity(json.decodeFromString<PrinterItem>(marsPayload))
-        assertEquals(PrinterType.MARS_4, mars.type)
-        assertEquals(PrinterStatus.Ready, mars.status)
-        assertEquals("8520x4320", mars.resolution)
+        (val type, val status, val resolution) = FullPrinterEntity(
+            json.decodeFromString<PrinterItem>(
+                marsPayload
+            )
+        )
+        assertEquals(PrinterType.MARS_4, type)
+        assertEquals(PrinterStatus.Ready, status)
+        assertEquals("8520x4320", resolution)
     }
 }

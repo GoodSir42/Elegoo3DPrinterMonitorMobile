@@ -35,12 +35,13 @@ internal fun List<FullPrinterEntity>.activePrints(): List<FullPrinterEntity> =
     filter { it.status.isActivePrint }.sortedByDescending { it.progress }
 
 internal fun List<FullPrinterEntity>.toWidgetData(capturedAtEpochMs: Long) = WidgetData(
-    printers = activePrints().take(WidgetState.MAX_PRINTERS).map {
+    printers = activePrints().take(WidgetState.MAX_PRINTERS)
+        .map { (val id, val name, val status, val progress) ->
         WidgetPrinter(
-            id = it.id,
-            name = it.name,
-            progress = it.progress.toFloat(),
-            status = it.status
+            id = id,
+            name = name,
+            progress = progress.toFloat(),
+            status = status
         )
     },
     updatedAtEpochMs = capturedAtEpochMs,

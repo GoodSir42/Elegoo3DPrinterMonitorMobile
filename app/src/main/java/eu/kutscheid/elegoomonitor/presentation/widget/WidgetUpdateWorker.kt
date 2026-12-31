@@ -64,7 +64,13 @@ class WidgetUpdateWorker(
 
         discovered?.let { printers ->
             completionNotifier.onPrintersDiscovered(
-                observed = printers.map { ObservedPrinter(it.id, it.name, it.status) },
+                observed = printers.map { (val id1 = id, val name, val status) ->
+                    ObservedPrinter(
+                        id1,
+                        name,
+                        status
+                    )
+                },
                 nowEpochMs = capturedAt,
             )
         }

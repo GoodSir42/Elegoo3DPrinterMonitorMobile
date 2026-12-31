@@ -1,6 +1,5 @@
 package eu.kutscheid.elegoomonitor.presentation
 
-import android.text.TextUtils
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.text.htmlEncode
 import eu.kutscheid.elegoomonitor.R
 import eu.kutscheid.elegoomonitor.domain.model.FullPrinterEntity
 import eu.kutscheid.elegoomonitor.domain.model.LightState
@@ -54,11 +54,10 @@ import eu.kutscheid.elegoomonitor.domain.model.PrinterStatus
 import eu.kutscheid.elegoomonitor.domain.model.PrinterType
 import eu.kutscheid.elegoomonitor.domain.model.Temperature
 import eu.kutscheid.elegoomonitor.ui.theme.ElegooMonitorTheme
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.format
 import kotlinx.datetime.format.DateTimeComponents
 import kotlinx.datetime.format.char
-import kotlinx.datetime.offsetAt
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -185,7 +184,7 @@ private fun PrintSection(printer: FullPrinterEntity, modifier: Modifier = Modifi
     val eta = remember(printer.estimatedTime) {
         Clock.System.now().plus(printer.estimatedTime).format(
             timeFormatter,
-            offset = TimeZone.currentSystemDefault().offsetAt(Clock.System.now()),
+            offset = TimeZoneContext.System.currentTimeZone().offsetAt(Clock.System.now()),
         )
     }
     Section(title = stringResource(R.string.detail_section_print), modifier = modifier) {
@@ -499,7 +498,7 @@ private fun StreamCard(
  * comes from discovery (printer IP + fixed path) but is escaped anyway since it lands in markup.
  */
 private fun streamPageHtml(url: String): String {
-    val src = TextUtils.htmlEncode(url)
+    val src = url.htmlEncode()
     return """
         <!doctype html>
         <html><head>

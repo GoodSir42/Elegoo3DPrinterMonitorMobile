@@ -29,9 +29,13 @@ class PrintCompletionNotifier(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun onPrintersDiscovered(observed: List<ObservedPrinter>, nowEpochMs: Long) {
-        val result = PrintCompletionTracker.evaluate(loadTracked(), observed, nowEpochMs)
-        saveTracked(result.stillTracked)
-        result.finished.forEach(::notifyFinished)
+        (val stillTracked, val finished) = PrintCompletionTracker.evaluate(
+            loadTracked(),
+            observed,
+            nowEpochMs
+        )
+        saveTracked(stillTracked)
+        finished.forEach(::notifyFinished)
     }
 
     /** Printers whose running print is being watched; the next fetch should wait for their status. */

@@ -86,7 +86,7 @@ class DataRepository(
             if (targets.isEmpty()) {
                 flowOf(emptyMap())
             } else {
-                merge(*targets.map { (mainboardId, ip) -> liveStatusOf(ip, mainboardId) }
+                merge(*targets.map { [mainboardId, ip] -> liveStatusOf(ip, mainboardId) }
                     .toTypedArray())
                     .runningFold(emptyMap<String, StatusMessage>()) { statuses, message ->
                         statuses + (message.mainboardID to message)

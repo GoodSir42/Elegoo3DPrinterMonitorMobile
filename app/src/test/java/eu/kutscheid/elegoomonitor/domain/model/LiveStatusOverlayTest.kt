@@ -46,19 +46,21 @@ class LiveStatusOverlayTest {
         // The overlay is keyed by mainboard id, which lines up across the two payloads.
         assertEquals(discovered.mainboardID, message.mainboardID)
 
-        val live = discovered.withLiveStatus(message)
+        (val name, val type, val status, val totalLayers, val currentLayer, val elapsedTime, val estimatedTime, val progress) = discovered.withLiveStatus(
+            message
+        )
 
         // Live print fields are now populated, identity/attributes preserved from discovery.
-        assertEquals("Centauri Carbon", live.name)
-        assertEquals(PrinterType.CENTAURI_CARBON, live.type)
+        assertEquals("Centauri Carbon", name)
+        assertEquals(PrinterType.CENTAURI_CARBON, type)
         // The websocket feed uses its own status codes: 13 is printing (see fromLiveStatusCode).
-        assertEquals(PrinterStatus.Printing, live.status)
-        assertEquals(78L, live.currentLayer)
-        assertEquals(820L, live.totalLayers)
-        assertEquals(3617.0119000170016.seconds, live.elapsedTime)
-        assertEquals((32265.0 - 3617.0119000170016).seconds, live.estimatedTime)
+        assertEquals(PrinterStatus.Printing, status)
+        assertEquals(78L, currentLayer)
+        assertEquals(820L, totalLayers)
+        assertEquals(3617.0119000170016.seconds, elapsedTime)
+        assertEquals((32265.0 - 3617.0119000170016).seconds, estimatedTime)
         // Progress comes from the printer's own percentage, not the layer ratio.
-        assertEquals(0.10, live.progress, 1e-9)
+        assertEquals(0.10, progress, 1e-9)
     }
 
     @Test
@@ -72,12 +74,16 @@ class LiveStatusOverlayTest {
             "\"TempOfNozzle\":255.0",
             "\"TempOfNozzle\":255.0,\"TempTargetNozzle\":255,\"TempTargetHotbed\":0",
         )
-        val live = discovered.withLiveStatus(json.decodeFromString<StatusMessage>(frame))
+        (val nozzleTemperature, val bedTemperature) = discovered.withLiveStatus(
+            json.decodeFromString<StatusMessage>(
+                frame
+            )
+        )
 
-        assertEquals(Temperature(current = 255.0, target = 255.0), live.nozzleTemperature)
-        assertEquals(Temperature(current = 80.0, target = 0.0), live.bedTemperature)
-        assertEquals(true, live.nozzleTemperature?.isHeating)
-        assertEquals(false, live.bedTemperature?.isHeating)
+        assertEquals(Temperature(current = 255.0, target = 255.0), nozzleTemperature)
+        assertEquals(Temperature(current = 80.0, target = 0.0), bedTemperature)
+        assertEquals(true, nozzleTemperature?.isHeating)
+        assertEquals(false, bedTemperature?.isHeating)
     }
 
     @Test
@@ -117,9 +123,13 @@ class LiveStatusOverlayTest {
             .replace("\"CurrentStatus\":[1]", "\"CurrentStatus\":[0]")
             .replace("\"Status\":13,", "\"Status\":9,")
             .replace("\"Progress\":10", "\"Progress\":0")
-        val live = discovered.withLiveStatus(json.decodeFromString<StatusMessage>(finished))
+        (val status, val progress) = discovered.withLiveStatus(
+            json.decodeFromString<StatusMessage>(
+                finished
+            )
+        )
 
-        assertEquals(PrinterStatus.Complete, live.status)
-        assertEquals(1.0, live.progress, 1e-9)
+        assertEquals(PrinterStatus.Complete, status)
+        assertEquals(1.0, progress, 1e-9)
     }
 }

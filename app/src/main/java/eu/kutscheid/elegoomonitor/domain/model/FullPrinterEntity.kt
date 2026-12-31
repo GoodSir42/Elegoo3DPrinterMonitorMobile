@@ -59,18 +59,18 @@ data class FullPrinterEntity(
      * printer ends up with the same fields populated as one that returned its status over UDP.
      */
     fun withLiveStatus(message: StatusMessage): FullPrinterEntity {
-        val printInfo = message.status.printInfo
+        (val status1 = status, val currentLayer1 = currentLayer, val totalLayer, val currentTicks, val totalTicks, val progress1 = progress) = message.status.printInfo
         val status =
-            PrinterStatus.fromLiveStatusCode(printInfo.status, message.status.currentStatus)
+            PrinterStatus.fromLiveStatusCode(status1, message.status.currentStatus)
         return copy(
             lastSeen = Clock.System.now(),
             status = status,
-            currentLayer = printInfo.currentLayer,
-            totalLayers = printInfo.totalLayer,
+            currentLayer = currentLayer1,
+            totalLayers = totalLayer,
             // Websocket ticks are fractional seconds (unlike the millisecond ticks in the UDP payload).
-            elapsedTime = printInfo.currentTicks.seconds,
-            estimatedTime = (printInfo.totalTicks - printInfo.currentTicks).seconds,
-            progress = progressFor(status, printInfo.progress.toDouble() / 100),
+            elapsedTime = currentTicks.seconds,
+            estimatedTime = (totalTicks - currentTicks).seconds,
+            progress = progressFor(status, progress1.toDouble() / 100),
             nozzleTemperature = Temperature(
                 message.status.tempOfNozzle,
                 message.status.tempTargetNozzle
